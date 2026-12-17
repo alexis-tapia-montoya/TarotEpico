@@ -1,0 +1,471 @@
+﻿@{
+    ViewData["Title"] = "Oráculo del Tarot";
+    Layout = null; // Opcional: quítalo si quieres usar tu _Layout.cshtml habitual
+}
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Oráculo del Tarot Arcano</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+            :root {
+                --gold: #d4af37;
+                --gold-bright: #ffe58f;
+                --bg-dark: #070510;
+            }
+
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+
+            body {
+                background: radial-gradient(circle at center, #1b1035 0%, #090614 60%, #040308 100%);
+                color: #f3f0ff;
+                font-family: 'Inter', sans-serif;
+                min-height: 100vh;
+                overflow-x: hidden;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                position: relative;
+            }
+
+            #stars-canvas {
+                position: fixed;
+                inset: 0;
+                z-index: 0;
+                pointer-events: none;
+            }
+
+            .container {
+                position: relative;
+                z-index: 2;
+                width: 100%;
+                max-width: 1150px;
+                padding: 2rem;
+                text-align: center;
+            }
+
+            h1 {
+                font-family: 'Cinzel', serif;
+                font-size: clamp(2.2rem, 5vw, 3.8rem);
+                letter-spacing: 4px;
+                background: linear-gradient(135deg, #fff5d6, var(--gold), #a855f7, var(--gold-bright));
+                background-size: 300% 300%;
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+                animation: shimmer 6s ease infinite;
+                text-shadow: 0 0 30px rgba(212, 175, 55, 0.25);
+                margin-bottom: 0.4rem;
+            }
+
+            .subtitle {
+                color: #c4b5fd;
+                font-size: 1rem;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+                margin-bottom: 2rem;
+                opacity: 0.85;
+            }
+
+            .controls {
+                display: flex;
+                gap: 1rem;
+                justify-content: center;
+                flex-wrap: wrap;
+                margin-bottom: 2.5rem;
+            }
+
+            .btn-mystic {
+                font-family: 'Cinzel', serif;
+                font-weight: 700;
+                letter-spacing: 1.5px;
+                padding: 0.9rem 1.8rem;
+                border-radius: 999px;
+                border: 1px solid var(--gold);
+                background: linear-gradient(135deg, rgba(88, 28, 135, 0.7), rgba(15, 23, 42, 0.9));
+                color: var(--gold-bright);
+                cursor: pointer;
+                transition: all 0.3s ease;
+                box-shadow: 0 0 18px rgba(212, 175, 55, 0.2);
+                text-transform: uppercase;
+                font-size: 0.85rem;
+            }
+
+            .btn-mystic:hover {
+                transform: translateY(-3px) scale(1.03);
+                box-shadow: 0 0 30px rgba(212, 175, 55, 0.6), inset 0 0 12px rgba(168, 85, 247, 0.5);
+                border-color: var(--gold-bright);
+            }
+
+            .btn-mystic:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+            /* Mesa de cartas */
+            .table-area {
+                display: flex;
+                justify-content: center;
+                align-items: stretch;
+                gap: 2.5rem;
+                flex-wrap: wrap;
+                min-height: 410px;
+                perspective: 1400px;
+            }
+
+            .card-slot {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.9rem;
+                opacity: 0;
+                transform: translateY(45px) scale(0.85);
+                animation: cardSummon 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            }
+
+            .position-label {
+                font-family: 'Cinzel', serif;
+                color: var(--gold-bright);
+                font-size: 0.9rem;
+                letter-spacing: 3px;
+                text-transform: uppercase;
+                text-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+            }
+
+            .tarot-card {
+                width: 245px;
+                height: 390px;
+                position: relative;
+                transform-style: preserve-3d;
+                transition: transform 0.9s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+                cursor: pointer;
+            }
+
+            .tarot-card.flipped {
+                transform: rotateY(180deg);
+            }
+
+            .card-face {
+                position: absolute;
+                inset: 0;
+                border-radius: 16px;
+                backface-visibility: hidden;
+                overflow: hidden;
+                border: 2px solid var(--gold);
+                box-shadow: 0 18px 40px rgba(0, 0, 0, 0.75);
+            }
+
+            /* Reverso místico */
+            .card-back {
+                background:
+                    radial-gradient(circle at center, rgba(168, 85, 247, 0.35), transparent 60%),
+                    linear-gradient(145deg, #160c28, #0b0718);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-direction: column;
+            }
+
+            .card-back::before {
+                content: "";
+                position: absolute;
+                inset: 10px;
+                border: 1px dashed rgba(212, 175, 55, 0.6);
+                border-radius: 10px;
+            }
+
+            .sigil {
+                font-size: 4rem;
+                color: var(--gold);
+                filter: drop-shadow(0 0 18px rgba(212, 175, 55, 0.7));
+                animation: pulseGlow 2.4s ease-in-out infinite;
+            }
+
+            .tap-hint {
+                position: absolute;
+                bottom: 22px;
+                font-size: 0.72rem;
+                letter-spacing: 2px;
+                text-transform: uppercase;
+                color: #d8b4fe;
+                opacity: 0.8;
+            }
+
+            /* Frente de la carta */
+            .card-front {
+                transform: rotateY(180deg);
+                background: linear-gradient(160deg, #1c1232 0%, #0d0919 100%);
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                padding: 1.2rem 1rem;
+                border: 2px solid var(--aura, var(--gold));
+                box-shadow: 0 0 35px var(--aura, rgba(212, 175, 55, 0.45)), inset 0 0 25px rgba(255, 255, 255, 0.05);
+            }
+
+            .card-front.reversed .symbol-wrap {
+                transform: rotate(180deg);
+            }
+
+            .numeral {
+                font-family: 'Cinzel', serif;
+                font-size: 1.2rem;
+                color: var(--gold-bright);
+                letter-spacing: 3px;
+            }
+
+            .symbol-wrap {
+                font-size: 4.5rem;
+                filter: drop-shadow(0 0 20px var(--aura, var(--gold)));
+                transition: transform 0.6s ease;
+                margin: 0.4rem 0;
+            }
+
+            .card-name {
+                font-family: 'Cinzel', serif;
+                font-size: 1.25rem;
+                font-weight: 700;
+                color: #fff;
+                letter-spacing: 1px;
+            }
+
+            .card-badge {
+                display: inline-block;
+                margin-top: 0.35rem;
+                padding: 0.2rem 0.65rem;
+                border-radius: 99px;
+                font-size: 0.68rem;
+                letter-spacing: 1.5px;
+                text-transform: uppercase;
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid var(--aura, var(--gold));
+                color: var(--gold-bright);
+            }
+
+            .card-badge.reversed {
+                border-color: #f43f5e;
+                color: #fda4af;
+                background: rgba(244, 63, 94, 0.15);
+            }
+
+            .meaning-box {
+                margin-top: 0.7rem;
+                font-size: 0.82rem;
+                line-height: 1.45;
+                color: #e2e8f0;
+                background: rgba(0, 0, 0, 0.35);
+                padding: 0.65rem;
+                border-radius: 10px;
+                border-top: 1px solid rgba(255, 255, 255, 0.12);
+            }
+
+            /* Destello épico al revelar */
+            .tarot-card.flipped::after {
+                content: "";
+                position: absolute;
+                inset: -12px;
+                border-radius: 22px;
+                pointer-events: none;
+                box-shadow: 0 0 45px var(--aura, var(--gold));
+                opacity: 0;
+                animation: auraBurst 1s ease-out forwards;
+            }
+
+            @@keyframes shimmer {
+                0% { background-position: 0% 50%; }
+                50% { background-position: 100% 50%; }
+                100% { background-position: 0% 50%; }
+            }
+
+            @@keyframes pulseGlow {
+                0%, 100% { transform: scale(1); opacity: 0.8; }
+                50% { transform: scale(1.12); opacity: 1; }
+            }
+
+            @@keyframes cardSummon {
+                to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+
+            @@keyframes auraBurst {
+                0% { opacity: 0.95; transform: scale(0.95); }
+                100% { opacity: 0; transform: scale(1.18); }
+            }
+    </style>
+</head>
+<body>
+    <canvas id="stars-canvas"></canvas>
+
+    <div class="container">
+        <h1>Oráculo del Tarot</h1>
+        <p class="subtitle">Haz clic en las cartas invocadas o revélalas todas</p>
+
+        <div class="controls">
+            <button class="btn-mystic" id="btnDraw1">✦ Sacar 1 Carta</button>
+            <button class="btn-mystic" id="btnDraw3">✦ Tirada de 3 (Pasado · Presente · Futuro)</button>
+            <button class="btn-mystic" id="btnRevealAll" style="display:none;">⚡ Revelar Todas</button>
+        </div>
+
+        <div class="table-area" id="tableArea"></div>
+    </div>
+
+    <script>
+            // ---- AUDIO ARCANO SINTÉTICO (Web Audio API) ----
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+            function playChime(freq = 523.25, duration = 0.8) {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.5, audioCtx.currentTime + duration);
+
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            }
+
+            // ---- PARTÍCULAS Y ESTRELLAS EN CANVAS ----
+            const canvas = document.getElementById('stars-canvas');
+            const ctx = canvas.getContext('2d');
+            let stars = [];
+            let sparks = [];
+
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+
+            for (let i = 0; i < 90; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: Math.random() * 1.8 + 0.3,
+                    s: Math.random() * 0.4 + 0.1
+                });
+            }
+
+            function spawnSparks(x, y, color = '#ffe58f') {
+                for (let i = 0; i < 28; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = Math.random() * 4 + 1.5;
+                    sparks.push({
+                        x, y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 1,
+                        color
+                    });
+                }
+            }
+
+            function animateCanvas() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Estrellas de fondo
+                ctx.fillStyle = 'rgba(255, 240, 200, 0.65)';
+                stars.forEach(st => {
+                    st.y -= st.s;
+                    if (st.y < 0) st.y = canvas.height;
+                    ctx.beginPath();
+                    ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Chispas épicas al revelar carta
+                sparks = sparks.filter(p => p.life > 0.02);
+                sparks.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.life -= 0.025;
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+
+                requestAnimationFrame(animateCanvas);
+            }
+            animateCanvas();
+
+            // ---- LÓGICA DE TIRADA CON ASP.NET CORE ----
+            const tableArea = document.getElementById('tableArea');
+            const btnRevealAll = document.getElementById('btnRevealAll');
+
+            async function drawCards(count) {
+                playChime(280, 0.45);
+                tableArea.innerHTML = '';
+                btnRevealAll.style.display = 'none';
+
+                const response = await fetch(`/Tarot/Draw?count=${count}`);
+                const results = await response.json();
+
+                results.forEach((item, idx) => {
+                    const c = item.card;
+                    const slot = document.createElement('div');
+                    slot.className = 'card-slot';
+                    slot.style.animationDelay = `${idx * 0.22}s`;
+
+                    const meaning = item.isReversed ? c.reversedMeaning : c.uprightMeaning;
+                    const stateLabel = item.isReversed ? 'Invertida' : 'Al Derecho';
+                    const stateClass = item.isReversed ? 'reversed' : '';
+
+                    slot.innerHTML = `
+                        <div class="position-label">${item.position}</div>
+                        <div class="tarot-card" style="--aura: ${c.auraColor}">
+                            <div class="card-face card-back">
+                                <div class="sigil">✧</div>
+                                <span class="tap-hint">Toca para revelar</span>
+                            </div>
+                            <div class="card-face card-front ${stateClass}">
+                                <div>
+                                    <div class="numeral">${c.numeral}</div>
+                                    <div class="symbol-wrap">${c.symbol}</div>
+                                    <div class="card-name">${c.name}</div>
+                                    <span class="card-badge ${stateClass}">${stateLabel} · ${c.element}</span>
+                                </div>
+                                <div class="meaning-box">${meaning}</div>
+                            </div>
+                        </div>
+                    `;
+
+                    const cardEl = slot.querySelector('.tarot-card');
+                    cardEl.addEventListener('click', () => {
+                        if (!cardEl.classList.contains('flipped')) {
+                            cardEl.classList.add('flipped');
+                            const rect = cardEl.getBoundingClientRect();
+                            spawnSparks(rect.left + rect.width / 2, rect.top + rect.height / 2, c.auraColor);
+                            playChime(440 + idx * 110, 0.9);
+                        }
+                    });
+
+                    tableArea.appendChild(slot);
+                });
+
+                btnRevealAll.style.display = 'inline-block';
+            }
+
+            document.getElementById('btnDraw1').addEventListener('click', () => drawCards(1));
+            document.getElementById('btnDraw3').addEventListener('click', () => drawCards(3));
+
+            btnRevealAll.addEventListener('click', () => {
+                const unflipped = document.querySelectorAll('.tarot-card:not(.flipped)');
+                unflipped.forEach((card, i) => {
+                    setTimeout(() => card.click(), i * 320);
+                });
+            });
+    </script>
+</body>
+</html>
